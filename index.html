@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shuruchi Family Mart | Expiry & Stock System</title>
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --safe: #16a34a;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 40px; }
+    .hidden { display: none !important; }
+
+    /* Login */
+    .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; background: linear-gradient(135deg, #0f766e, #064e3b); }
+    .login-card { background: var(--card); width: 100%; max-width: 400px; border-radius: 14px; padding: 24px; box-shadow: 0 12px 30px rgba(0,0,0,0.2); }
+    .login-card h2 { text-align: center; color: var(--primary-dark); margin-bottom: 4px; }
+    .login-card p.sub { text-align: center; color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    .form-group input, .form-group select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; }
+
+    /* Buttons */
+    .btn { border: none; border-radius: 8px; padding: 9px 14px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: #fee2e2; color: var(--danger); }
+    .btn-warn { background: #fef3c7; color: #92400e; }
+    .btn-full { width: 100%; justify-content: center; padding: 11px; }
+
+    /* Topbar */
+    .topbar { background: var(--primary-dark); color: #fff; padding: 12px 18px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+    .brand-title { font-size: 17px; font-weight: 700; }
+    .brand-sub { font-size: 12px; opacity: 0.9; }
+    .sync-badge { background: rgba(255,255,255,0.16); padding: 4px 10px; border-radius: 999px; font-size: 12px; }
+
+    /* Container */
+    .container { max-width: 1120px; margin: 16px auto; padding: 0 14px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .stat-card { background: var(--card); border-radius: 12px; padding: 14px; border: 1px solid var(--border); cursor: pointer; }
+    .stat-card .num { font-size: 26px; font-weight: 800; margin-top: 4px; }
+    .stat-expired .num { color: var(--danger); }
+    .stat-alert .num { color: var(--warning); }
+    .stat-safe .num { color: var(--safe); }
+
+    .card { background: var(--card); border-radius: 12px; padding: 16px; border: 1px solid var(--border); margin-bottom: 16px; }
+    .card-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    .row-flex { display: flex; gap: 8px; align-items: center; }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th { background: #f8fafc; font-weight: 700; }
+    .badge { padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .b-expired { background: #fee2e2; color: var(--danger); }
+    .b-alert { background: #fef3c7; color: #92400e; }
+    .b-safe { background: #dcfce7; color: #166534; }
+
+    /* Scanner modal */
+    .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.65); display: flex; align-items: center; justify-content: center; z-index: 999; padding: 14px; }
+    .modal-box { background: #fff; border-radius: 12px; padding: 16px; width: 100%; max-width: 420px; }
+    video { width: 100%; border-radius: 8px; background: #000; max-height: 280px; }
+    .msg { font-size: 12px; margin-top: 8px; color: var(--primary-dark); font-weight: 600; }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN SCREEN -->
+  <div id="loginScreen" class="login-wrap">
+    <div class="login-card">
+      <h2>Shuruchi Family Mart</h2>
+      <p class="sub">মেয়াদ, বারকোড ও স্টক ম্যানেজমেন্ট সিস্টেম</p>
+      <div class="form-group">
+        <label>আপনার নাম (Full Name)</label>
+        <input type="text" id="loginName" placeholder="যেমন: Shefayet বা Bappy" />
+      </div>
+      <div class="form-group">
+        <label>আইডি (Admin / Staff ID)</label>
+        <input type="text" id="loginId" placeholder="Admin ID: 003" />
+      </div>
+      <div class="form-group">
+        <label>পাসওয়ার্ড (Password)</label>
+        <input type="password" id="loginPass" placeholder="পাসওয়ার্ড লিখুন" />
+      </div>
+      <button class="btn btn-primary btn-full" onclick="handleLogin()">লগইন করুন</button>
+      <div id="loginError" class="msg" style="color: var(--danger);"></div>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="appScreen" class="hidden">
+    <div class="topbar">
+      <div>
+        <div class="brand-title">Shuruchi Family Mart</div>
+        <div class="brand-sub" id="userInfo"></div>
+      </div>
+      <div class="row-flex" style="flex-wrap: wrap;">
+        <span class="sync-badge" id="syncStatus">Live Sync Connected</span>
+        <button class="btn btn-outline" onclick="exportStockCSV()">CSV ডাউনলোড</button>
+        <button class="btn btn-danger" onclick="logout()">লগআউট</button>
+      </div>
+    </div>
+
+    <div class="container">
+      <!-- STATS -->
+      <div class="stats-grid">
+        <div class="stat-card stat-expired" onclick="setFilter('expired')">
+          <div>মেয়াদ শেষ (Expired)</div>
+          <div class="num" id="countExpired">0</div>
+        </div>
+        <div class="stat-card stat-alert" onclick="setFilter('alert')">
+          <div>অ্যালার্ট (≤ <span id="alertDaysLabel">15</span> দিন)</div>
+          <div class="num" id="countAlert">0</div>
+        </div>
+        <div class="stat-card stat-safe" onclick="setFilter('safe')">
+          <div>নিরাপদ (Safe)</div>
+          <div class="num" id="countSafe">0</div>
+        </div>
+        <div class="stat-card" onclick="setFilter('all')">
+          <div>মোট প্রোডাক্ট (Total)</div>
+          <div class="num" id="countTotal">0</div>
+        </div>
+      </div>
+
+      <!-- ADMIN ONLY: EXCEL/CSV MASTER CATALOG UPLOAD & ALERT SETTING -->
+      <div id="adminPanel" class="card hidden">
+        <div class="card-title">
+          <span>অ্যাডমিন প্যানেল — মাস্টার এক্সেল/CSV ও অ্যালার্ট সেটিংস</span>
+          <span style="font-size:12px; color:var(--muted);" id="catalogCountText">মাস্টার ক্যাটালগ: 0 আইটেম</span>
+        </div>
+        <div class="grid-form">
+          <div class="form-group">
+            <label>মাস্টার ক্যাটালগ ফাইল (.csv)</label>
+            <input type="file" id="csvFileInput" accept=".csv" onchange="handleCatalogCSV(event)" />
+            <small style="color:var(--muted);">কলাম: barcode, code, name, category</small>
+          </div>
+          <div class="form-group">
+            <label>কত দিন আগে অ্যালার্ট চান?</label>
+            <div class="row-flex">
+              <input type="number" id="alertDaysInput" value="15" min="1" max="180" />
+              <button class="btn btn-primary" onclick="saveAlertDays()">সেট</button>
+            </div>
+          </div>
+        </div>
+        <div id="adminMsg" class="msg"></div>
+      </div>
+
+      <!-- PRODUCT ENTRY FORM -->
+      <div class="card">
+        <div class="card-title">
+          <span id="formHeading">নতুন প্রোডাক্ট এন্ট্রি</span>
+          <button type="button" id="cancelEditBtn" class="btn btn-outline hidden" onclick="resetForm()">এডিট বাতিল</button>
+        </div>
+
+        <div class="grid-form">
+          <div class="form-group">
+            <label>বারকোড (Barcode)</label>
+            <div class="row-flex">
+              <input type="text" id="pBarcode" placeholder="স্ক্যান বা টাইপ করুন" oninput="autoFillByBarcode()" />
+              <button type="button" class="btn btn-primary" onclick="openScanner()">স্ক্যান</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>প্রোডাক্ট কোড (Product Code)</label>
+            <input type="text" id="pCode" placeholder="অটো আসবে বা লিখুন" />
+          </div>
+
+          <div class="form-group">
+            <label>প্রোডাক্টের নাম (Product Name) *</label>
+            <input type="text" id="pName" placeholder="বারকোড দিলে অটো আসবে" />
+          </div>
+
+          <div class="form-group">
+            <label>ক্যাটাগরি (Category)</label>
+            <input type="text" id="pCategory" placeholder="Packaged Commodity" />
+          </div>
+
+          <div class="form-group">
+            <label>মেয়াদ শেষের তারিখ (Expiry Date) *</label>
+            <input type="date" id="pExpiry" />
+          </div>
+
+          <div class="form-group">
+            <label>পরিমাণ (Qty)</label>
+            <input type="number" id="pQty" value="1" min="1" />
+          </div>
+
+          <div class="form-group">
+            <label>র‍্যাক নম্বর (Rack)</label>
+            <input type="text" id="pRack" placeholder="যেমন: Rack-A2" />
+          </div>
+        </div>
+
+        <div style="margin-top: 8px;">
+          <button type="button" id="saveBtn" class="btn btn-primary" onclick="saveProduct()">প্রোডাক্ট সেভ করুন</button>
+          <span id="autoFillStatus" class="msg" style="margin-left:10px;"></span>
+        </div>
+      </div>
+
+      <!-- INVENTORY LIST -->
+      <div class="card">
+        <div class="card-title">
+          <span>লাইভ স্টক ও মেয়াদ তালিকা</span>
+          <div class="row-flex" style="flex-wrap:wrap;">
+            <input type="text" id="searchInput" placeholder="নাম, কোড বা বারকোড খুঁজুন..." oninput="renderTable()" style="padding:7px 10px; border:1px solid var(--border); border-radius:8px;" />
+            <button class="btn btn-outline" onclick="setFilter('all')">সব</button>
+            <button class="btn btn-warn" onclick="setFilter('alert')">অ্যালার্ট</button>
+            <button class="btn btn-danger" onclick="setFilter('expired')">মেয়াদ শেষ</button>
+            <button class="btn btn-outline" onclick="setFilter('safe')">নিরাপদ</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>স্ট্যাটাস</th>
+                <th>বারকোড</th>
+                <th>কোড</th>
+                <th>প্রোডাক্টের নাম</th>
+                <th>ক্যাটাগরি</th>
+                <th>মেয়াদ</th>
+                <th>Qty</th>
+                <th>র‍্যাক</th>
+                <th>এন্ট্রি দিয়েছে</th>
+                <th id="actionHeader" class="hidden">অ্যাকশন</th>
+              </tr>
+            </thead>
+            <tbody id="stockTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BARCODE SCANNER MODAL -->
+  <div id="scannerModal" class="modal hidden">
+    <div class="modal-box">
+      <div class="card-title">
+        <span>বারকোড স্ক্যান করুন</span>
+        <button class="btn btn-outline" onclick="closeScanner()">বন্ধ করুন</button>
+      </div>
+      <video id="scanVideo" playsinline></video>
+      <div id="scanMsg" class="msg">ক্যামেরার সামনে বারকোড ধরুন...</div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, writeBatch
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // ১. এখানে আপনার Firebase Config বসান (Firebase Console > Project Settings > Your apps > SFM)
+    const firebaseConfig = {
+      apiKey: "AIzaSyDBr9Gv8D3qaTi6N2ok_Xwf-Pqk-_05I6Q",
+      authDomain: "shuruchi-family-mart.firebaseapp.com",
+      projectId: "shuruchi-family-mart",
+      storageBucket: "shuruchi-family-mart.firebasestorage.app",
+      messagingSenderId: "304948548959",
+      appId: "1:304948548959:web:7275c68a2e6f6f1cab12ea"
+    };
+
+    // ২. অ্যাডমিন ও স্টাফদের তালিকা (নিরাপত্তার স্বার্থে আপনার পাসওয়ার্ড এখানে নিজে বসিয়ে নিন)
+    const USERS = [
+      { name: "Shefayet", id: "003", pass: "262649", role: "admin" },
+      { name: "Bappy", id: "101", pass: "1234", role: "staff" },
+      { name: "Monowar", id: "102", pass: "1234", role: "staff" }
+    ];
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const stockCol = collection(db, "shuruchi_stock");
+    const catalogCol = collection(db, "shuruchi_catalog");
+    const settingsDoc = doc(db, "shuruchi_settings", "main");
+
+    let currentUser = null;
+    let products = [];
+    let catalogMap = {}; // barcode -> { code, name, category }
+    let alertDays = 15;
+    let currentFilter = "all";
+    let editingId = null;
+
+    // Session restore
+    const savedSession = localStorage.getItem("sfm_session");
+    if (savedSession) {
+      currentUser = JSON.parse(savedSession);
+      startApp();
+    }
+
+    window.handleLogin = function () {
+      const name = document.getElementById("loginName").value.trim();
+      const id = document.getElementById("loginId").value.trim();
+      const pass = document.getElementById("loginPass").value.trim();
+      const errEl = document.getElementById("loginError");
+
+      const found = USERS.find(u => u.id === id && u.pass === pass);
+      if (!found) {
+        errEl.textContent = "আইডি বা পাসওয়ার্ড সঠিক নয়!";
+        return;
+      }
+
+      currentUser = {
+        id: found.id,
+        role: found.role,
+        displayName: name || found.name
+      };
+      localStorage.setItem("sfm_session", JSON.stringify(currentUser));
+      errEl.textContent = "";
+      startApp();
+    };
+
+    window.logout = function () {
+      localStorage.removeItem("sfm_session");
+      location.reload();
+    };
+
+    function startApp() {
+      document.getElementById("loginScreen").classList.add("hidden");
+      document.getElementById("appScreen").classList.remove("hidden");
+
+      const roleLabel = currentUser.role === "admin" ? "Admin" : "Staff";
+      document.getElementById("userInfo").textContent = `${currentUser.displayName} (${currentUser.id}) • ${roleLabel}`;
+
+      if (currentUser.role === "admin") {
+        document.getElementById("adminPanel").classList.remove("hidden");
+        document.getElementById("actionHeader").classList.remove("hidden");
+      }
+
+      // Real-time Stock Listener
+      onSnapshot(stockCol, (snap) => {
+        products = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        updateStats();
+        renderTable();
+      });
+
+      // Real-time Master Catalog Listener
+      onSnapshot(catalogCol, (snap) => {
+        catalogMap = {};
+        snap.docs.forEach(d => {
+          const item = d.data();
+          if (item.barcode) catalogMap[String(item.barcode).trim()] = item;
+        });
+        document.getElementById("catalogCountText").textContent = `মাস্টার ক্যাটালগ: ${Object.keys(catalogMap).length} আইটেম`;
+      });
+
+      // Real-time Settings Listener
+      onSnapshot(settingsDoc, (snap) => {
+        if (snap.exists() && snap.data().alertDays) {
+          alertDays = Number(snap.data().alertDays);
+          document.getElementById("alertDaysLabel").textContent = alertDays;
+          document.getElementById("alertDaysInput").value = alertDays;
+          updateStats();
+          renderTable();
+        }
+      });
+    }
+
+    window.saveAlertDays = async function () {
+      if (currentUser.role !== "admin") return;
+      const val = Number(document.getElementById("alertDaysInput").value);
+      if (val > 0) {
+        await setDoc(settingsDoc, { alertDays: val }, { merge: true });
+        document.getElementById("adminMsg").textContent = `অ্যালার্ট দিন ${val} দিনে সেট করা হয়েছে!`;
+      }
+    };
+
+    // CSV Master Catalog Upload (Admin Only)
+    window.handleCatalogCSV = async function (event) {
+      if (currentUser.role !== "admin") return;
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const text = await file.text();
+      const rows = text.split(/\r?\n/).map(r => r.trim()).filter(Boolean);
+      if (rows.length < 2) return;
+
+      const headers = rows[0].split(",").map(h => h.trim().toLowerCase());
+      const bIdx = headers.findIndex(h => ["barcode", "বারকোড"].includes(h));
+      const cIdx = headers.findIndex(h => ["code", "product code", "কোড"].includes(h));
+      const nIdx = headers.findIndex(h => ["name", "product name", "নাম", "প্রোডাক্টের নাম"].includes(h));
+      const catIdx = headers.findIndex(h => ["category", "ক্যাটাগরি"].includes(h));
+
+      if (bIdx === -1 || nIdx === -1) {
+        document.getElementById("adminMsg").textContent = "CSV ফাইলে অন্তত barcode এবং name কলাম থাকতে হবে!";
+        return;
+      }
+
+      const batch = writeBatch(db);
+      let count = 0;
+
+      for (let i = 1; i < rows.length; i++) {
+        const cols = rows[i].split(",").map(c => c.trim().replace(/^"|"$/g, ""));
+        const barcode = cols[bIdx] || "";
+        const name = cols[nIdx] || "";
+        if (!barcode || !name) continue;
+
+        const item = {
+          barcode,
+          code: cIdx !== -1 ? (cols[cIdx] || "") : "",
+          name,
+          category: catIdx !== -1 ? (cols[catIdx] || "Packaged Commodity") : "Packaged Commodity"
+        };
+        batch.set(doc(catalogCol, barcode), item);
+        count++;
+      }
+
+      await batch.commit();
+      document.getElementById("adminMsg").textContent = `${count} টি প্রোডাক্ট মাস্টার ক্যাটালগে আপলোড হয়েছে!`;
+      event.target.value = "";
+    };
+
+    // Auto-fill when barcode typed or scanned
+    window.autoFillByBarcode = function () {
+      const codeVal = document.getElementById("pBarcode").value.trim();
+      const statusEl = document.getElementById("autoFillStatus");
+      if (!codeVal) {
+        statusEl.textContent = "";
+        return;
+      }
+      const match = catalogMap[codeVal];
+      if (match) {
+        if (match.code) document.getElementById("pCode").value = match.code;
+        if (match.name) document.getElementById("pName").value = match.name;
+        if (match.category) document.getElementById("pCategory").value = match.category;
+        statusEl.textContent = "✓ এক্সেল ক্যাটালগ থেকে তথ্য অটো বসেছে";
+      } else {
+        statusEl.textContent = "ক্যাটালগে পাওয়া যায়নি—ম্যানুয়ালি লিখুন";
+      }
+    };
+
+    window.saveProduct = async function () {
+      const barcode = document.getElementById("pBarcode").value.trim();
+      const code = document.getElementById("pCode").value.trim();
+      const name = document.getElementById("pName").value.trim();
+      const category = document.getElementById("pCategory").value.trim() || "Packaged Commodity";
+      const expiry = document.getElementById("pExpiry").value;
+      const qty = Number(document.getElementById("pQty").value) || 1;
+      const rack = document.getElementById("pRack").value.trim();
+
+      if (!name || !expiry) {
+        alert("প্রোডাক্টের নাম এবং মেয়াদ শেষের তারিখ আবশ্যক!");
+        return;
+      }
+
+      if (editingId && currentUser.role !== "admin") {
+        alert("শুধুমাত্র অ্যাডমিন এডিট করতে পারবেন!");
+        return;
+      }
+
+      const id = editingId || ("prod_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6));
+      const payload = {
+        barcode,
+        code,
+        name,
+        category,
+        expiry,
+        qty,
+        rack,
+        updatedAt: Date.now(),
+        entryBy: editingId ? undefined : `${currentUser.displayName} (${currentUser.id})`
+      };
+
+      // Remove undefined fields on edit so original entryBy stays intact
+      Object.keys(payload).forEach(k => payload[k] === undefined && delete payload[k]);
+
+      await setDoc(doc(stockCol, id), payload, { merge: true });
+      resetForm();
+    };
+
+    window.startEdit = function (id) {
+      if (currentUser.role !== "admin") return;
+      const item = products.find(p => p.id === id);
+      if (!item) return;
+
+      editingId = id;
+      document.getElementById("pBarcode").value = item.barcode || "";
+      document.getElementById("pCode").value = item.code || "";
+      document.getElementById("pName").value = item.name || "";
+      document.getElementById("pCategory").value = item.category || "";
+      document.getElementById("pExpiry").value = item.expiry || "";
+      document.getElementById("pQty").value = item.qty || 1;
+      document.getElementById("pRack").value = item.rack || "";
+
+      document.getElementById("formHeading").textContent = "প্রোডাক্ট এডিট করুন (Admin)";
+      document.getElementById("saveBtn").textContent = "আপডেট সেভ করুন";
+      document.getElementById("cancelEditBtn").classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    window.deleteProduct = async function (id) {
+      if (currentUser.role !== "admin") return;
+      if (confirm("আপনি কি নিশ্চিতভাবে এই প্রোডাক্টটি ডিলিট করতে চান?")) {
+        await deleteDoc(doc(stockCol, id));
+      }
+    };
+
+    window.resetForm = function () {
+      editingId = null;
+      document.getElementById("pBarcode").value = "";
+      document.getElementById("pCode").value = "";
+      document.getElementById("pName").value = "";
+      document.getElementById("pCategory").value = "";
+      document.getElementById("pExpiry").value = "";
+      document.getElementById("pQty").value = "1";
+      document.getElementById("pRack").value = "";
+      document.getElementById("autoFillStatus").textContent = "";
+      document.getElementById("formHeading").textContent = "নতুন প্রোডাক্ট এন্ট্রি";
+      document.getElementById("saveBtn").textContent = "প্রোডাক্ট সেভ করুন";
+      document.getElementById("cancelEditBtn").classList.add("hidden");
+    };
+
+    function getStatus(expiryStr) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const exp = new Date(expiryStr + "T00:00:00");
+      const diffDays = Math.ceil((exp - today) / (1000 * 60 * 60 * 24));
+      if (diffDays < 0) return { key: "expired", label: "মেয়াদ শেষ", cls: "b-expired" };
+      if (diffDays <= alertDays) return { key: "alert", label: `${diffDays} দিন বাকি`, cls: "b-alert" };
+      return { key: "safe", label: "নিরাপদ", cls: "b-safe" };
+    }
+
+    function updateStats() {
+      let expired = 0, alertCnt = 0, safe = 0;
+      products.forEach(p => {
+        const st = getStatus(p.expiry);
+        if (st.key === "expired") expired++;
+        else if (st.key === "alert") alertCnt++;
+        else safe++;
+      });
+      document.getElementById("countExpired").textContent = expired;
+      document.getElementById("countAlert").textContent = alertCnt;
+      document.getElementById("countSafe").textContent = safe;
+      document.getElementById("countTotal").textContent = products.length;
+    }
+
+    window.setFilter = function (f) {
+      currentFilter = f;
+      renderTable();
+    };
+
+    window.renderTable = function () {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const tbody = document.getElementById("stockTableBody");
+      const isAdmin = currentUser && currentUser.role === "admin";
+
+      const filtered = products.filter(p => {
+        const st = getStatus(p.expiry);
+        if (currentFilter !== "all" && st.key !== currentFilter) return false;
+        if (!q) return true;
+        return (
+          (p.name || "").toLowerCase().includes(q) ||
+          (p.code || "").toLowerCase().includes(q) ||
+          (p.barcode || "").toLowerCase().includes(q) ||
+          (p.rack || "").toLowerCase().includes(q)
+        );
+      });
+
+      tbody.innerHTML = filtered.map(p => {
+        const st = getStatus(p.expiry);
+        const actionsTd = isAdmin
+          ? `<td>
+              <button class="btn btn-outline" onclick="startEdit('${p.id}')">Edit</button>
+              <button class="btn btn-danger" onclick="deleteProduct('${p.id}')">Del</button>
+            </td>`
+          : "";
+
+        return `
+          <tr>
+            <td><span class="badge ${st.cls}">${st.label}</span></td>
+            <td>${p.barcode || "-"}</td>
+            <td>${p.code || "-"}</td>
+            <td><strong>${p.name}</strong></td>
+            <td>${p.category || "-"}</td>
+            <td>${p.expiry}</td>
+            <td>${p.qty}</td>
+            <td>${p.rack || "-"}</td>
+            <td>${p.entryBy || "-"}</td>
+            ${actionsTd}
+          </tr>
+        `;
+      }).join("");
+    };
+
+    window.exportStockCSV = function () {
+      const headers = ["Barcode", "Code", "Name", "Category", "Expiry", "Qty", "Rack", "EntryBy"];
+      const rows = products.map(p => [
+        p.barcode || "", p.code || "", p.name || "", p.category || "",
+        p.expiry || "", p.qty || 1, p.rack || "", p.entryBy || ""
+      ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(","));
+
+      const csv = "\uFEFF" + [headers.join(","), ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "shuruchi-stock.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    // Camera Barcode Scanner
+    let stream = null;
+    let scanTimer = null;
+
+    window.openScanner = async function () {
+      document.getElementById("scannerModal").classList.remove("hidden");
+      const scanMsg = document.getElementById("scanMsg");
+
+      if (!("BarcodeDetector" in window)) {
+        scanMsg.textContent = "এই ব্রাউজারে ক্যামেরা বারকোড ডিটেক্টর নেই—বারকোড ঘরে টাইপ বা স্ক্যানার দিয়ে ইনপুট দিন।";
+        return;
+      }
+
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        const video = document.getElementById("scanVideo");
+        video.srcObject = stream;
+        await video.play();
+
+        const detector = new BarcodeDetector({ formats: ["ean_13", "ean_8", "code_128", "code_39", "upc_a", "upc_e", "qr_code"] });
+        scanTimer = setInterval(async () => {
+          try {
+            const barcodes = await detector.detect(video);
+            if (barcodes.length > 0) {
+              const raw = barcodes[0].rawValue;
+              document.getElementById("pBarcode").value = raw;
+              autoFillByBarcode();
+              closeScanner();
+            }
+          } catch (_) {}
+        }, 400);
+      } catch (err) {
+        scanMsg.textContent = "ক্যামেরা পারমিশন পাওয়া যায়নি।";
+      }
+    };
+
+    window.closeScanner = function () {
+      clearInterval(scanTimer);
+      if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+        stream = null;
+      }
+      document.getElementById("scannerModal").classList.add("hidden");
+    };
+  </script>
+</body>
+</html>
