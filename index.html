@@ -6,31 +6,6 @@
   <title>Shuruchi Family Mart — Expiry, Barcode & Stock Management</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/html5-qrcode"></script>
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import {
-      getFirestore, collection, doc, setDoc, addDoc, updateDoc, deleteDoc,
-      onSnapshot, query, orderBy
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-
-    // আপনার Firebase প্রজেক্ট কনফিগারেশন (প্রয়োজনে নিজস্ব কী বসান)
-    const firebaseConfig = {
-      apiKey: "AIzaSyDemoKey-ReplaceWithYourOwnIfNeeded",
-      authDomain: "shuruchi-family-mart.firebaseapp.com",
-      projectId: "shuruchi-family-mart",
-      storageBucket: "shuruchi-family-mart.appspot.com",
-      messagingSenderId: "1234567890",
-      appId: "1:1234567890:web:abcdef123456"
-    };
-
-    const app = initializeApp(firebaseConfig);
-    const db = getFirestore(app);
-
-    window.__SFM_DB__ = {
-      db, collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy
-    };
-    window.dispatchEvent(new Event("sfm-db-ready"));
-  </script>
   <style>
     body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Bengali", sans-serif; background: #f3f6f4; }
     .modal-backdrop { background: rgba(15, 23, 42, 0.55); }
@@ -47,37 +22,37 @@
         <p class="text-xs text-slate-500 mt-1">মেয়াদ, বারকোড ও স্টক ম্যানেজমেন্ট সিস্টেম</p>
       </div>
 
-      <form id="loginForm" class="space-y-4">
+      <div class="space-y-4">
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">আপনার নাম (Full Name)</label>
-          <input id="loginName" type="text" required placeholder="যেমন: Shefayet বা Bappy"
+          <input id="loginName" type="text" placeholder="যেমন: Shefayet বা Bappy"
             class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
         </div>
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">আইডি (Admin / Staff ID)</label>
-          <input id="loginId" type="text" required placeholder="যেমন: 003 অথবা Staff ID"
+          <input id="loginId" type="text" placeholder="যেমন: 003 অথবা Staff ID"
             class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
         </div>
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">পাসওয়ার্ড (Password)</label>
-          <input id="loginPass" type="password" required placeholder="পাসওয়ার্ড লিখুন"
+          <input id="loginPass" type="password" placeholder="পাসওয়ার্ড লিখুন"
+            onkeydown="if(event.key==='Enter') handleLogin()"
             class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
         </div>
-        <p id="loginError" class="text-xs text-red-600 hidden"></p>
-        <button type="submit"
-          class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-2.5 rounded-lg transition">
+        <p id="loginError" class="text-xs text-red-600 font-semibold hidden"></p>
+        <button type="button" onclick="handleLogin()"
+          class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-2.5 rounded-lg transition cursor-pointer">
           লগইন করুন
         </button>
-      </form>
+      </div>
       <p class="text-[11px] text-slate-400 text-center mt-4">
-        ডিফল্ট অ্যাডমিন: ID <b>003</b> / Pass <b>admin123</b> (স্টাফ আইডি অ্যাডমিন প্যানেল থেকে তৈরি করা যাবে)
+        ডিফল্ট অ্যাডমিন: ID <b>003</b> / Pass <b>admin123</b>
       </p>
     </div>
   </div>
 
   <!-- MAIN APP -->
   <div id="appScreen" class="hidden min-h-screen flex flex-col">
-    <!-- Top Bar -->
     <header class="bg-emerald-800 text-white shadow">
       <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
@@ -89,20 +64,19 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2 text-xs font-medium">
-          <button onclick="switchTab('dashboard')" id="tab-dashboard" class="px-3 py-1.5 rounded-lg bg-white text-emerald-900 font-semibold">ড্যাশবোর্ড</button>
-          <button onclick="switchTab('demand')" id="tab-demand" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white">ডিমান্ড <span id="demandCountBadge" class="ml-1 px-1.5 py-0.2 bg-white/20 rounded">0</span></button>
-          <button onclick="switchTab('barcodes')" id="tab-barcodes" class="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white">বারকোড লিস্ট</button>
-          <button onclick="switchTab('staff')" id="tab-staff" class="px-3 py-1.5 rounded-lg bg-fuchsia-700 hover:bg-fuchsia-800 text-white">স্টাফ ও ক্যাটাগরি</button>
-          <button onclick="exportCSV()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white">CSV</button>
-          <button onclick="openScannerModal('entry')" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-900 font-semibold">স্ক্যান</button>
-          <button onclick="logoutUser()" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white">লগআউট</button>
+          <button type="button" onclick="switchTab('dashboard')" class="px-3 py-1.5 rounded-lg bg-white text-emerald-900 font-semibold">ড্যাশবোর্ড</button>
+          <button type="button" onclick="switchTab('demand')" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white">ডিমান্ড <span id="demandCountBadge" class="ml-1 px-1.5 py-0.2 bg-white/20 rounded">0</span></button>
+          <button type="button" onclick="switchTab('barcodes')" class="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white">বারকোড লিস্ট</button>
+          <button type="button" onclick="switchTab('staff')" class="px-3 py-1.5 rounded-lg bg-fuchsia-700 hover:bg-fuchsia-800 text-white">স্টাফ ও ক্যাটাগরি</button>
+          <button type="button" onclick="exportCSV()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white">CSV</button>
+          <button type="button" onclick="openScannerModal()" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-900 font-semibold">স্ক্যান</button>
+          <button type="button" onclick="logoutUser()" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white">লগআউট</button>
         </div>
       </div>
     </header>
 
     <!-- DASHBOARD VIEW -->
     <main id="view-dashboard" class="max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
-      <!-- Stats Cards -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div onclick="setFilter('expired')" class="cursor-pointer bg-white rounded-xl p-4 border-l-4 border-rose-500 shadow-sm hover:shadow">
           <div class="text-xs text-slate-500">মেয়াদ শেষ (Expired)</div>
@@ -140,7 +114,7 @@
             <div class="flex items-center gap-2">
               <input id="masterFileInput" type="file" accept=".csv,.txt"
                 class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200" />
-              <button onclick="importMasterFile()" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-lg shrink-0">আপলোড</button>
+              <button type="button" onclick="importMasterFile()" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-lg shrink-0">আপলোড</button>
             </div>
             <p class="text-[11px] text-slate-400 mt-1">কলাম: barcode, code, name, category</p>
           </div>
@@ -155,7 +129,7 @@
                 <option value="45">৪৫ দিন আগে (45 Days)</option>
               </select>
             </div>
-            <button onclick="saveAlertDays()" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold rounded-lg">সেট করুন</button>
+            <button type="button" onclick="saveAlertDays()" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold rounded-lg">সেট করুন</button>
           </div>
         </div>
       </div>
@@ -163,14 +137,14 @@
       <!-- New Product Entry Form -->
       <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-100">
         <h2 class="font-bold text-slate-800 mb-4">+ নতুন প্রোডাক্ট এন্ট্রি</h2>
-        <form id="productForm" class="space-y-4">
+        <div class="space-y-4">
           <div class="grid md:grid-cols-3 gap-4">
             <div>
               <label class="block text-xs font-medium text-slate-700 mb-1">বারকোড নম্বর (Barcode — স্ক্যান করলে অটো নাম আসবে)</label>
               <div class="flex gap-2">
-                <input id="prodBarcode" type="text" placeholder="স্ক্যান করুন বা বারকোড লিখুন"
+                <input id="prodBarcode" type="text" oninput="applyBarcodeLookup(this.value.trim())" placeholder="স্ক্যান করুন বা বারকোড লিখুন"
                   class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
-                <button type="button" onclick="openScannerModal('entry')" class="px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg shrink-0">স্ক্যান</button>
+                <button type="button" onclick="openScannerModal()" class="px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg shrink-0">স্ক্যান</button>
               </div>
             </div>
 
@@ -183,11 +157,11 @@
             <div>
               <label class="block text-xs font-medium text-slate-700 mb-1">প্রোডাক্টের নাম (Product Name) *</label>
               <div class="flex gap-2 items-center">
-                <input id="prodName" type="text" required placeholder="যেমন: Pran UHT Milk 1L"
+                <input id="prodName" type="text" placeholder="যেমন: Pran UHT Milk 1L"
                   class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
                 <label title="ছবি যুক্ত করুন" class="cursor-pointer px-3 py-2 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 rounded-lg text-sm font-semibold shrink-0">
                   📷
-                  <input id="prodPhotoInput" type="file" accept="image/*" capture="environment" class="hidden" />
+                  <input id="prodPhotoInput" type="file" accept="image/*" capture="environment" onchange="handlePhotoUpload(event)" class="hidden" />
                 </label>
               </div>
               <div id="photoPreviewWrap" class="hidden mt-2 flex items-center gap-2">
@@ -210,13 +184,13 @@
 
             <div>
               <label class="block text-xs font-medium text-slate-700 mb-1">মেয়াদ শেষের তারিখ (Expiry Date) *</label>
-              <input id="prodExp" type="date" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              <input id="prodExp" type="date" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
             </div>
 
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label class="block text-xs font-medium text-slate-700 mb-1">পরিমাণ (Qty)</label>
-                <input id="prodQty" type="number" min="1" value="1" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                <input id="prodQty" type="number" min="1" value="1" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
               </div>
               <div>
                 <label class="block text-xs font-medium text-slate-700 mb-1">র‍্যাক (Rack)</label>
@@ -225,10 +199,10 @@
             </div>
           </div>
 
-          <button type="submit" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-2.5 rounded-lg transition">
+          <button type="button" onclick="saveNewProduct()" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-2.5 rounded-lg transition">
             সেভ করুন (Save Product)
           </button>
-        </form>
+        </div>
       </div>
 
       <!-- Product List & Filters -->
@@ -240,10 +214,10 @@
         </div>
 
         <div class="flex flex-wrap gap-2">
-          <button onclick="setFilter('all')" id="btnFilter-all" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-700 text-white">সব প্রোডাক্ট (All)</button>
-          <button onclick="setFilter('alert')" id="btnFilter-alert" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-100 text-amber-800">অ্যালার্ট</button>
-          <button onclick="setFilter('expired')" id="btnFilter-expired" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-100 text-rose-800">মেয়াদ শেষ (Expired)</button>
-          <button onclick="setFilter('safe')" id="btnFilter-safe" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-100 text-emerald-800">নিরাপদ (Safe)</button>
+          <button type="button" onclick="setFilter('all')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-700 text-white">সব প্রোডাক্ট (All)</button>
+          <button type="button" onclick="setFilter('alert')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-100 text-amber-800">অ্যালার্ট</button>
+          <button type="button" onclick="setFilter('expired')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-100 text-rose-800">মেয়াদ শেষ (Expired)</button>
+          <button type="button" onclick="setFilter('safe')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-100 text-emerald-800">নিরাপদ (Safe)</button>
         </div>
 
         <div id="productCardsGrid" class="grid md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
@@ -254,11 +228,11 @@
     <main id="view-demand" class="hidden max-w-7xl w-full mx-auto px-4 py-6 space-y-5">
       <div class="bg-white rounded-xl p-5 shadow-sm space-y-4">
         <h2 class="font-bold text-lg text-slate-800">স্টক ডিমান্ড লিস্ট</h2>
-        <form id="demandForm" class="grid sm:grid-cols-3 gap-3">
-          <input id="demandName" type="text" required placeholder="প্রয়োজনীয় প্রোডাক্টের নাম" class="border rounded-lg px-3 py-2 text-sm" />
-          <input id="demandQty" type="number" min="1" value="1" required placeholder="পরিমাণ" class="border rounded-lg px-3 py-2 text-sm" />
-          <button type="submit" class="bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-lg px-4 py-2 text-sm">ডিমান্ড যুক্ত করুন</button>
-        </form>
+        <div class="grid sm:grid-cols-3 gap-3">
+          <input id="demandName" type="text" placeholder="প্রয়োজনীয় প্রোডাক্টের নাম" class="border rounded-lg px-3 py-2 text-sm" />
+          <input id="demandQty" type="number" min="1" value="1" placeholder="পরিমাণ" class="border rounded-lg px-3 py-2 text-sm" />
+          <button type="button" onclick="addDemandItem()" class="bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-lg px-4 py-2 text-sm">ডিমান্ড যুক্ত করুন</button>
+        </div>
         <div id="demandList" class="divide-y"></div>
       </div>
     </main>
@@ -267,12 +241,12 @@
     <main id="view-barcodes" class="hidden max-w-7xl w-full mx-auto px-4 py-6 space-y-5">
       <div class="bg-white rounded-xl p-5 shadow-sm space-y-4">
         <h2 class="font-bold text-lg text-slate-800">মাস্টার বারকোড ক্যাটালগ</h2>
-        <form id="barcodeForm" class="grid sm:grid-cols-4 gap-3">
-          <input id="bcCodeInput" type="text" required placeholder="বারকোড নম্বর" class="border rounded-lg px-3 py-2 text-sm" />
+        <div class="grid sm:grid-cols-4 gap-3">
+          <input id="bcCodeInput" type="text" placeholder="বারকোড নম্বর" class="border rounded-lg px-3 py-2 text-sm" />
           <input id="bcSkuInput" type="text" placeholder="প্রোডাক্ট কোড" class="border rounded-lg px-3 py-2 text-sm" />
-          <input id="bcNameInput" type="text" required placeholder="প্রোডাক্টের নাম" class="border rounded-lg px-3 py-2 text-sm" />
-          <button type="submit" class="bg-purple-700 hover:bg-purple-800 text-white font-semibold rounded-lg px-4 py-2 text-sm">ক্যাটালগে যোগ করুন</button>
-        </form>
+          <input id="bcNameInput" type="text" placeholder="প্রোডাক্টের নাম" class="border rounded-lg px-3 py-2 text-sm" />
+          <button type="button" onclick="addMasterBarcode()" class="bg-purple-700 hover:bg-purple-800 text-white font-semibold rounded-lg px-4 py-2 text-sm">ক্যাটালগে যোগ করুন</button>
+        </div>
         <div class="overflow-x-auto">
           <table class="w-full text-sm text-left">
             <thead class="bg-slate-100 text-slate-700">
@@ -296,33 +270,31 @@
       </div>
 
       <div class="grid md:grid-cols-2 gap-6">
-        <!-- Staff Management -->
         <div class="bg-white rounded-xl p-5 shadow-sm space-y-4">
           <h2 class="font-bold text-lg text-slate-800">স্টাফ আইডি তৈরি ও তালিকা</h2>
-          <form id="staffCreateForm" class="space-y-3">
+          <div class="space-y-3">
             <div class="grid grid-cols-2 gap-2">
-              <input id="newStaffName" type="text" required placeholder="স্টাফের নাম (যেমন: Bappy)" class="border rounded-lg px-3 py-2 text-sm" />
-              <input id="newStaffId" type="text" required placeholder="স্টাফ আইডি (যেমন: 102)" class="border rounded-lg px-3 py-2 text-sm" />
+              <input id="newStaffName" type="text" placeholder="স্টাফের নাম (যেমন: Bappy)" class="border rounded-lg px-3 py-2 text-sm" />
+              <input id="newStaffId" type="text" placeholder="স্টাফ আইডি (যেমন: 102)" class="border rounded-lg px-3 py-2 text-sm" />
             </div>
             <div class="grid grid-cols-2 gap-2">
-              <input id="newStaffPass" type="text" required placeholder="পাসওয়ার্ড দিন" class="border rounded-lg px-3 py-2 text-sm" />
+              <input id="newStaffPass" type="text" placeholder="পাসওয়ার্ড দিন" class="border rounded-lg px-3 py-2 text-sm" />
               <select id="newStaffRole" class="border rounded-lg px-3 py-2 text-sm">
                 <option value="Staff">Staff</option>
                 <option value="Admin">Admin</option>
               </select>
             </div>
-            <button type="submit" class="w-full bg-fuchsia-700 hover:bg-fuchsia-800 text-white font-semibold py-2 rounded-lg text-sm">স্টাফ আইডি সেভ করুন</button>
-          </form>
+            <button type="button" onclick="createStaffAccount()" class="w-full bg-fuchsia-700 hover:bg-fuchsia-800 text-white font-semibold py-2 rounded-lg text-sm">স্টাফ আইডি সেভ করুন</button>
+          </div>
           <div id="staffListWrap" class="divide-y text-sm"></div>
         </div>
 
-        <!-- Category Management -->
         <div class="bg-white rounded-xl p-5 shadow-sm space-y-4">
           <h2 class="font-bold text-lg text-slate-800">ক্যাটাগরি তালিকা</h2>
-          <form id="categoryCreateForm" class="flex gap-2">
-            <input id="newCategoryInput" type="text" required placeholder="নতুন ক্যাটাগরির নাম" class="flex-1 border rounded-lg px-3 py-2 text-sm" />
-            <button type="submit" class="bg-emerald-700 hover:bg-emerald-800 text-white font-semibold px-4 py-2 rounded-lg text-sm">যোগ করুন</button>
-          </form>
+          <div class="flex gap-2">
+            <input id="newCategoryInput" type="text" placeholder="নতুন ক্যাটাগরির নাম" class="flex-1 border rounded-lg px-3 py-2 text-sm" />
+            <button type="button" onclick="createCategory()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-semibold px-4 py-2 rounded-lg text-sm">যোগ করুন</button>
+          </div>
           <div id="categoryListWrap" class="flex flex-wrap gap-2"></div>
         </div>
       </div>
@@ -334,19 +306,17 @@
     <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="font-bold text-slate-800">ক্যামেরা দিয়ে বারকোড স্ক্যান করুন</h3>
-        <button onclick="closeScannerModal()" class="text-sm px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200">বন্ধ করুন</button>
+        <button type="button" onclick="closeScannerModal()" class="text-sm px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200">বন্ধ করুন</button>
       </div>
       <div id="qrReader" class="w-full rounded-lg overflow-hidden"></div>
-      <p class="text-xs text-slate-500">বারকোড স্ক্যান হলে মাস্টার স্টক/ক্যাটালগ থেকে প্রোডাক্টের তথ্য অটোমেটিক চলে আসবে।</p>
     </div>
   </div>
 
   <script>
     const state = {
-      user: null, // { name, id, role }
+      user: null,
       alertDays: 15,
       filter: "all",
-      activeTab: "dashboard",
       products: [],
       masterItems: [],
       staffList: [
@@ -360,33 +330,38 @@
     };
 
     let html5QrCode = null;
-    let dbReady = false;
-
     const isAdmin = () => state.user && state.user.role === "Admin";
 
-    function loadLocalFallback() {
+    function loadLocalData() {
       try {
-        const savedStaff = JSON.parse(localStorage.getItem("sfm_staff"));
-        if (Array.isArray(savedStaff) && savedStaff.length) state.staffList = savedStaff;
-        const savedCats = JSON.parse(localStorage.getItem("sfm_cats"));
-        if (Array.isArray(savedCats) && savedCats.length) state.categories = savedCats;
-        const savedDays = Number(localStorage.getItem("sfm_alertDays"));
-        if (savedDays) state.alertDays = savedDays;
-      } catch (_) {}
+        const s = JSON.parse(localStorage.getItem("sfm_staff"));
+        if (Array.isArray(s) && s.length) state.staffList = s;
+        const c = JSON.parse(localStorage.getItem("sfm_cats"));
+        if (Array.isArray(c) && c.length) state.categories = c;
+        const p = JSON.parse(localStorage.getItem("sfm_products"));
+        if (Array.isArray(p)) state.products = p;
+        const m = JSON.parse(localStorage.getItem("sfm_master"));
+        if (Array.isArray(m)) state.masterItems = m;
+        const d = JSON.parse(localStorage.getItem("sfm_demands"));
+        if (Array.isArray(d)) state.demands = d;
+        const days = Number(localStorage.getItem("sfm_alertDays"));
+        if (days) state.alertDays = days;
+      } catch (e) {}
     }
 
-    function saveLocalFallback() {
+    function saveLocalData() {
       localStorage.setItem("sfm_staff", JSON.stringify(state.staffList));
       localStorage.setItem("sfm_cats", JSON.stringify(state.categories));
+      localStorage.setItem("sfm_products", JSON.stringify(state.products));
+      localStorage.setItem("sfm_master", JSON.stringify(state.masterItems));
+      localStorage.setItem("sfm_demands", JSON.stringify(state.demands));
       localStorage.setItem("sfm_alertDays", String(state.alertDays));
     }
 
-    // Login handling
-    document.getElementById("loginForm").addEventListener("submit", (e) => {
-      e.preventDefault();
+    function handleLogin() {
       const nameInput = document.getElementById("loginName").value.trim();
       const idInput = document.getElementById("loginId").value.trim();
-      const passInput = document.getElementById("loginPass").value;
+      const passInput = document.getElementById("loginPass").value.trim();
       const errEl = document.getElementById("loginError");
 
       const matched = state.staffList.find(
@@ -394,7 +369,7 @@
       );
 
       if (!matched) {
-        errEl.textContent = "ভুল আইডি বা পাসওয়ার্ড! অনুগ্রহ করে সঠিক তথ্য দিন।";
+        errEl.textContent = "ভুল আইডি বা পাসওয়ার্ড! অ্যাডমিন ID: 003 এবং Pass: admin123 দিন।";
         errEl.classList.remove("hidden");
         return;
       }
@@ -407,7 +382,7 @@
       };
       sessionStorage.setItem("sfm_session_user", JSON.stringify(state.user));
       enterApp();
-    });
+    }
 
     function enterApp() {
       document.getElementById("loginScreen").classList.add("hidden");
@@ -417,6 +392,8 @@
       document.querySelectorAll(".alertDaysLabel").forEach((el) => (el.textContent = state.alertDays));
       renderCategorySelect();
       renderStaffAndCategories();
+      renderMasterCatalog();
+      renderDemands();
       renderProducts();
     }
 
@@ -428,23 +405,16 @@
     }
 
     function switchTab(tab) {
-      state.activeTab = tab;
       ["dashboard", "demand", "barcodes", "staff"].forEach((t) => {
         document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab);
       });
     }
 
     function renderCategorySelect() {
-      const sel = document.getElementById("prodCategory");
-      sel.innerHTML = state.categories
+      document.getElementById("prodCategory").innerHTML = state.categories
         .map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`)
         .join("");
     }
-
-    // Master stock lookup on barcode typing/scanning
-    document.getElementById("prodBarcode").addEventListener("input", (e) => {
-      applyBarcodeLookup(e.target.value.trim());
-    });
 
     function applyBarcodeLookup(barcode) {
       if (!barcode) return;
@@ -462,9 +432,8 @@
       }
     }
 
-    // Photo capture & compression
-    document.getElementById("prodPhotoInput").addEventListener("change", (e) => {
-      const file = e.target.files?.[0];
+    function handlePhotoUpload(e) {
+      const file = e.target.files && e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
@@ -490,7 +459,7 @@
         img.src = reader.result;
       };
       reader.readAsDataURL(file);
-    });
+    }
 
     function clearPhotoPreview() {
       state.photoBase64 = "";
@@ -499,18 +468,21 @@
       document.getElementById("photoPreviewWrap").classList.add("hidden");
     }
 
-    // Save product
-    document.getElementById("productForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (!state.user) return;
-
+    function saveNewProduct() {
+      const name = document.getElementById("prodName").value.trim();
+      const expiryDate = document.getElementById("prodExp").value;
+      if (!name || !expiryDate) {
+        alert("প্রোডাক্টের নাম এবং মেয়াদ শেষের তারিখ অবশ্যই দিন।");
+        return;
+      }
       const item = {
+        id: String(Date.now()),
         barcode: document.getElementById("prodBarcode").value.trim(),
         code: document.getElementById("prodCode").value.trim(),
-        name: document.getElementById("prodName").value.trim(),
+        name,
         category: document.getElementById("prodCategory").value,
         mfgDate: document.getElementById("prodMfg").value || "",
-        expiryDate: document.getElementById("prodExp").value,
+        expiryDate,
         qty: Number(document.getElementById("prodQty").value) || 1,
         rack: document.getElementById("prodRack").value.trim(),
         photo: state.photoBase64 || "",
@@ -518,26 +490,24 @@
         createdById: state.user.id,
         createdAt: Date.now()
       };
+      state.products.unshift(item);
+      saveLocalData();
+      renderProducts();
 
-      if (dbReady) {
-        const { db, collection, addDoc } = window.__SFM_DB__;
-        await addDoc(collection(db, "products"), item);
-      } else {
-        state.products.unshift({ id: String(Date.now()), ...item });
-        renderProducts();
-      }
-
-      e.target.reset();
+      document.getElementById("prodBarcode").value = "";
+      document.getElementById("prodCode").value = "";
+      document.getElementById("prodName").value = "";
+      document.getElementById("prodMfg").value = "";
+      document.getElementById("prodExp").value = "";
       document.getElementById("prodQty").value = "1";
+      document.getElementById("prodRack").value = "";
       clearPhotoPreview();
-      renderCategorySelect();
-    });
+    }
 
-    // Import Master CSV/TXT file
     async function importMasterFile() {
-      const file = document.getElementById("masterFileInput").files?.[0];
+      const file = document.getElementById("masterFileInput").files && document.getElementById("masterFileInput").files[0];
       if (!file) {
-        alert("দয়া করে একটি CSV বা TXT ফাইল সিলেক্ট করুন।");
+        alert("একটি CSV বা TXT ফাইল সিলেক্ট করুন।");
         return;
       }
       const text = await file.text();
@@ -564,26 +534,17 @@
           category: idxCat >= 0 && cols[idxCat] ? cols[idxCat] : "Packaged Commodity"
         });
       }
-
-      if (dbReady) {
-        const { db, collection, setDoc, doc } = window.__SFM_DB__;
-        for (const row of parsed) {
-          await setDoc(doc(collection(db, "masterCatalog"), row.barcode), row);
-        }
-      } else {
-        state.masterItems = parsed;
-        renderMasterCatalog();
-      }
-      alert(`${parsed.length} টি প্রোডাক্ট মাস্টার ক্যাটালগে আপলোড হয়েছে।`);
+      state.masterItems = parsed;
+      saveLocalData();
+      renderMasterCatalog();
+      alert(`${parsed.length} টি প্রোডাক্ট আপলোড হয়েছে।`);
     }
 
     function renderMasterCatalog() {
       document.getElementById("masterCount").textContent = state.masterItems.length;
-      const tbody = document.getElementById("barcodeTableBody");
-      tbody.innerHTML = state.masterItems
+      document.getElementById("barcodeTableBody").innerHTML = state.masterItems
         .map(
-          (m) => `
-          <tr>
+          (m) => `<tr>
             <td class="p-2.5 font-mono">${escapeHtml(m.barcode)}</td>
             <td class="p-2.5">${escapeHtml(m.code || "-")}</td>
             <td class="p-2.5 font-medium">${escapeHtml(m.name)}</td>
@@ -593,28 +554,27 @@
         .join("");
     }
 
-    document.getElementById("barcodeForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const row = {
-        barcode: document.getElementById("bcCodeInput").value.trim(),
+    function addMasterBarcode() {
+      const barcode = document.getElementById("bcCodeInput").value.trim();
+      const name = document.getElementById("bcNameInput").value.trim();
+      if (!barcode || !name) return;
+      state.masterItems.push({
+        barcode,
         code: document.getElementById("bcSkuInput").value.trim(),
-        name: document.getElementById("bcNameInput").value.trim(),
+        name,
         category: document.getElementById("prodCategory").value || "Packaged Commodity"
-      };
-      if (dbReady) {
-        const { db, collection, setDoc, doc } = window.__SFM_DB__;
-        await setDoc(doc(collection(db, "masterCatalog"), row.barcode), row);
-      } else {
-        state.masterItems.push(row);
-        renderMasterCatalog();
-      }
-      e.target.reset();
-    });
+      });
+      saveLocalData();
+      renderMasterCatalog();
+      document.getElementById("bcCodeInput").value = "";
+      document.getElementById("bcSkuInput").value = "";
+      document.getElementById("bcNameInput").value = "";
+    }
 
     function saveAlertDays() {
       state.alertDays = Number(document.getElementById("alertDaysSelect").value) || 15;
       document.querySelectorAll(".alertDaysLabel").forEach((el) => (el.textContent = state.alertDays));
-      saveLocalFallback();
+      saveLocalData();
       renderProducts();
     }
 
@@ -628,9 +588,9 @@
       today.setHours(0, 0, 0, 0);
       const exp = new Date(expiryDateStr + "T00:00:00");
       const diffDays = Math.ceil((exp - today) / (1000 * 60 * 60 * 24));
-      if (diffDays < 0) return { key: "expired", label: "মেয়াদ শেষ", days: diffDays, badge: "bg-rose-100 text-rose-700" };
-      if (diffDays <= state.alertDays) return { key: "alert", label: `${diffDays} দিন বাকি`, days: diffDays, badge: "bg-amber-100 text-amber-800" };
-      return { key: "safe", label: `${diffDays} দিন বাকি`, days: diffDays, badge: "bg-emerald-100 text-emerald-700" };
+      if (diffDays < 0) return { key: "expired", label: "মেয়াদ শেষ", badge: "bg-rose-100 text-rose-700" };
+      if (diffDays <= state.alertDays) return { key: "alert", label: `${diffDays} দিন বাকি`, badge: "bg-amber-100 text-amber-800" };
+      return { key: "safe", label: `${diffDays} দিন বাকি`, badge: "bg-emerald-100 text-emerald-700" };
     }
 
     function renderProducts() {
@@ -660,11 +620,8 @@
       });
 
       document.getElementById("filteredCount").textContent = filtered.length;
-      const grid = document.getElementById("productCardsGrid");
-
-      grid.innerHTML = filtered
+      document.getElementById("productCardsGrid").innerHTML = filtered
         .map((p) => {
-          // শুধুমাত্র Admin এন্ট্রিকারীর নাম ও স্টাফ আইডি দেখতে পাবে
           const adminAuditHtml = isAdmin()
             ? `<div class="mt-2 pt-2 border-t border-slate-100 text-[11px] font-semibold text-indigo-700">
                  এন্ট্রি দিয়েছে: ${escapeHtml(p.createdByName || "Unknown")} (ID: ${escapeHtml(p.createdById || "-")})
@@ -675,123 +632,101 @@
             ? `<img src="${p.photo}" alt="${escapeHtml(p.name)}" class="w-14 h-14 rounded-lg object-cover border shrink-0" />`
             : `<div class="w-14 h-14 rounded-lg bg-slate-100 flex items-center justify-center text-xs text-slate-400 shrink-0">No Img</div>`;
 
-          return `
-            <div class="border rounded-xl p-4 bg-white shadow-sm flex flex-col justify-between">
-              <div>
-                <div class="flex items-start gap-3">
-                  ${photoHtml}
-                  <div class="flex-1 min-w-0">
-                    <div class="flex items-start justify-between gap-2">
-                      <h3 class="font-bold text-slate-800 truncate">${escapeHtml(p.name)}</h3>
-                      <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${p.st.badge}">${p.st.label}</span>
-                    </div>
-                    <p class="text-xs text-slate-500">${escapeHtml(p.category || "General")}</p>
+          return `<div class="border rounded-xl p-4 bg-white shadow-sm flex flex-col justify-between">
+            <div>
+              <div class="flex items-start gap-3">
+                ${photoHtml}
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-start justify-between gap-2">
+                    <h3 class="font-bold text-slate-800 truncate">${escapeHtml(p.name)}</h3>
+                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${p.st.badge}">${p.st.label}</span>
                   </div>
+                  <p class="text-xs text-slate-500">${escapeHtml(p.category || "General")}</p>
                 </div>
-
-                <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-slate-600 mt-3">
-                  <div><b>Exp:</b> ${escapeHtml(p.expiryDate)}</div>
-                  <div><b>Qty:</b> ${escapeHtml(String(p.qty))}</div>
-                  <div><b>Rack:</b> ${escapeHtml(p.rack || "-")}</div>
-                  <div><b>Barcode:</b> ${escapeHtml(p.barcode || "-")}</div>
-                </div>
-                ${adminAuditHtml}
               </div>
-
-              <div class="mt-3 pt-2 border-t flex justify-end gap-2">
-                <button onclick="deleteProduct('${p.id}')" class="text-xs px-2.5 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 font-medium">ডিলিট</button>
+              <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-slate-600 mt-3">
+                <div><b>Exp:</b> ${escapeHtml(p.expiryDate)}</div>
+                <div><b>Qty:</b> ${escapeHtml(String(p.qty))}</div>
+                <div><b>Rack:</b> ${escapeHtml(p.rack || "-")}</div>
+                <div><b>Barcode:</b> ${escapeHtml(p.barcode || "-")}</div>
               </div>
-            </div>`;
+              ${adminAuditHtml}
+            </div>
+            <div class="mt-3 pt-2 border-t flex justify-end">
+              <button type="button" onclick="deleteProduct('${p.id}')" class="text-xs px-2.5 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 font-medium">ডিলিট</button>
+            </div>
+          </div>`;
         })
         .join("");
     }
 
-    async function deleteProduct(id) {
-      if (!confirm("এই প্রোডাক্টটি মুছে ফেলতে চান?")) return;
-      if (dbReady) {
-        const { db, doc, deleteDoc } = window.__SFM_DB__;
-        await deleteDoc(doc(db, "products", id));
-      } else {
-        state.products = state.products.filter((p) => p.id !== id);
-        renderProducts();
-      }
+    function deleteProduct(id) {
+      if (!confirm("মুছে ফেলতে চান?")) return;
+      state.products = state.products.filter((p) => p.id !== id);
+      saveLocalData();
+      renderProducts();
     }
 
-    // Demand handlers
-    document.getElementById("demandForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const item = {
-        name: document.getElementById("demandName").value.trim(),
+    function addDemandItem() {
+      const name = document.getElementById("demandName").value.trim();
+      if (!name) return;
+      state.demands.unshift({
+        id: String(Date.now()),
+        name,
         qty: Number(document.getElementById("demandQty").value) || 1,
-        byName: state.user?.name || "",
-        byId: state.user?.id || "",
-        createdAt: Date.now()
-      };
-      if (dbReady) {
-        const { db, collection, addDoc } = window.__SFM_DB__;
-        await addDoc(collection(db, "demands"), item);
-      } else {
-        state.demands.unshift({ id: String(Date.now()), ...item });
-        renderDemands();
-      }
-      e.target.reset();
-    });
+        byName: state.user.name,
+        byId: state.user.id
+      });
+      saveLocalData();
+      renderDemands();
+      document.getElementById("demandName").value = "";
+      document.getElementById("demandQty").value = "1";
+    }
 
     function renderDemands() {
       document.getElementById("demandCountBadge").textContent = state.demands.length;
       document.getElementById("demandList").innerHTML = state.demands
         .map((d) => {
           const audit = isAdmin() ? ` <span class="text-indigo-700 font-semibold">[${escapeHtml(d.byName)} • ID: ${escapeHtml(d.byId)}]</span>` : "";
-          return `<div class="py-2.5 flex justify-between items-center text-sm">
-            <div><b>${escapeHtml(d.name)}</b> — Qty: ${d.qty}${audit}</div>
-          </div>`;
+          return `<div class="py-2.5 text-sm"><b>${escapeHtml(d.name)}</b> — Qty: ${d.qty}${audit}</div>`;
         })
         .join("");
     }
 
-    // Staff & Category handlers
-    document.getElementById("staffCreateForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
+    function createStaffAccount() {
       if (!isAdmin()) {
-        alert("শুধুমাত্র Admin নতুন স্টাফ আইডি তৈরি করতে পারেন।");
+        alert("শুধুমাত্র Admin স্টাফ আইডি তৈরি করতে পারেন।");
         return;
       }
-      const newStaff = {
-        name: document.getElementById("newStaffName").value.trim(),
-        id: document.getElementById("newStaffId").value.trim(),
-        pass: document.getElementById("newStaffPass").value,
-        role: document.getElementById("newStaffRole").value
-      };
-      const existingIdx = state.staffList.findIndex((s) => s.id === newStaff.id);
-      if (existingIdx >= 0) state.staffList[existingIdx] = newStaff;
-      else state.staffList.push(newStaff);
+      const name = document.getElementById("newStaffName").value.trim();
+      const id = document.getElementById("newStaffId").value.trim();
+      const pass = document.getElementById("newStaffPass").value.trim();
+      const role = document.getElementById("newStaffRole").value;
+      if (!name || !id || !pass) return;
 
-      saveLocalFallback();
-      if (dbReady) {
-        const { db, collection, setDoc, doc } = window.__SFM_DB__;
-        await setDoc(doc(collection(db, "staffAccounts"), newStaff.id), newStaff);
-      }
+      const idx = state.staffList.findIndex((s) => s.id === id);
+      if (idx >= 0) state.staffList[idx] = { id, name, pass, role };
+      else state.staffList.push({ id, name, pass, role });
+
+      saveLocalData();
       renderStaffAndCategories();
-      e.target.reset();
-      alert(`স্টাফ আইডি (${newStaff.id}) সেভ হয়েছে।`);
-    });
+      document.getElementById("newStaffName").value = "";
+      document.getElementById("newStaffId").value = "";
+      document.getElementById("newStaffPass").value = "";
+      alert(`স্টাফ আইডি (${id}) সেভ হয়েছে।`);
+    }
 
-    document.getElementById("categoryCreateForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
+    function createCategory() {
       const cat = document.getElementById("newCategoryInput").value.trim();
       if (!cat) return;
       if (!state.categories.includes(cat)) {
         state.categories.push(cat);
-        saveLocalFallback();
-        if (dbReady) {
-          const { db, collection, setDoc, doc } = window.__SFM_DB__;
-          await setDoc(doc(collection(db, "meta"), "categories"), { list: state.categories });
-        }
+        saveLocalData();
       }
       renderCategorySelect();
       renderStaffAndCategories();
-      e.target.reset();
-    });
+      document.getElementById("newCategoryInput").value = "";
+    }
 
     function renderStaffAndCategories() {
       document.getElementById("staffAdminOnlyNotice").classList.toggle("hidden", isAdmin());
@@ -810,12 +745,9 @@
         .join("");
     }
 
-    // CSV Export
     function exportCSV() {
       const rows = [["Name", "Barcode", "Code", "Category", "ExpiryDate", "Qty", "Rack"]];
-      state.products.forEach((p) => {
-        rows.push([p.name, p.barcode, p.code, p.category, p.expiryDate, p.qty, p.rack]);
-      });
+      state.products.forEach((p) => rows.push([p.name, p.barcode, p.code, p.category, p.expiryDate, p.qty, p.rack]));
       const csvContent = rows.map((r) => r.map((v) => `"${String(v || "").replace(/"/g, '""')}"`).join(",")).join("\n");
       const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
@@ -826,7 +758,6 @@
       URL.revokeObjectURL(url);
     }
 
-    // Camera Scanner
     async function openScannerModal() {
       document.getElementById("scannerModal").classList.remove("hidden");
       html5QrCode = new Html5Qrcode("qrReader");
@@ -842,9 +773,7 @@
           },
           () => {}
         );
-      } catch (err) {
-        console.warn("Scanner start error:", err);
-      }
+      } catch (e) {}
     }
 
     async function closeScannerModal() {
@@ -852,7 +781,7 @@
         try {
           await html5QrCode.stop();
           await html5QrCode.clear();
-        } catch (_) {}
+        } catch (e) {}
         html5QrCode = null;
       }
       document.getElementById("scannerModal").classList.add("hidden");
@@ -866,57 +795,13 @@
         .replace(/"/g, """);
     }
 
-    // Initialize Firestore real-time listeners
-    function initRealtimeListeners() {
-      if (!window.__SFM_DB__) return;
-      dbReady = true;
-      const { db, collection, onSnapshot, query, orderBy } = window.__SFM_DB__;
-
-      onSnapshot(query(collection(db, "products"), orderBy("createdAt", "desc")), (snap) => {
-        state.products = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        renderProducts();
-      });
-
-      onSnapshot(collection(db, "masterCatalog"), (snap) => {
-        state.masterItems = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        renderMasterCatalog();
-      });
-
-      onSnapshot(query(collection(db, "demands"), orderBy("createdAt", "desc")), (snap) => {
-        state.demands = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        renderDemands();
-      });
-
-      onSnapshot(collection(db, "staffAccounts"), (snap) => {
-        if (!snap.empty) {
-          state.staffList = snap.docs.map((d) => d.data());
-          saveLocalFallback();
-          renderStaffAndCategories();
-        }
-      });
-
-      onSnapshot(collection(db, "meta"), (snap) => {
-        snap.forEach((d) => {
-          if (d.id === "categories" && Array.isArray(d.data().list)) {
-            state.categories = d.data().list;
-            saveLocalFallback();
-            renderCategorySelect();
-            renderStaffAndCategories();
-          }
-        });
-      });
-    }
-
-    loadLocalFallback();
-    window.addEventListener("sfm-db-ready", initRealtimeListeners);
-    if (window.__SFM_DB__) initRealtimeListeners();
-
+    loadLocalData();
     const savedSession = sessionStorage.getItem("sfm_session_user");
     if (savedSession) {
       try {
         state.user = JSON.parse(savedSession);
         enterApp();
-      } catch (_) {}
+      } catch (e) {}
     }
   </script>
 </body>
