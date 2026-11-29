@@ -1,34 +1,47 @@
-<div id="loginScreen" class="min-h-screen flex items-center justify-center p-4" style="background: #0d6e4e;">
-  <div class="bg-white w-full max-w-md rounded-2xl shadow-xl p-7">
-    <div class="text-center mb-6">
-      <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-emerald-100 text-emerald-800 font-bold text-xl mb-2">SF</div>
-      <h1 class="text-2xl font-bold text-slate-900">Shuruchi Family Mart</h1>
-      <p class="text-xs text-slate-500 mt-1">মেয়াদ, বারকোড ও স্টক ম্যানেজমেন্ট সিস্টেম</p>
-    </div>
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shuruchi Family Mart – Expiry, Barcode & Stock Management</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Bengali", sans-serif; background: #f3f6f4; }
+    .modal-backdrop { background: rgba(15, 23, 42, 0.55); }
+  </style>
+</head>
+<body class="min-h-screen text-slate-800">
 
-    <div class="space-y-4">
-      <div>
-        <label class="block text-sm font-medium text-slate-700 mb-1">আপনার নাম (Full Name)</label>
-        <input id="loginName" type="text" placeholder="যেমন: Shefayet বা Bappy"
-          class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+  <!-- LOGIN SCREEN -->
+  <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4" style="background: #0d6e4e;">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-xl p-7">
+      <div class="text-center mb-6">
+        <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-emerald-100 text-emerald-800 font-bold text-xl mb-2">SF</div>
+        <h1 class="text-2xl font-bold text-slate-900">Shuruchi Family Mart</h1>
+        <p class="text-xs text-slate-500 mt-1">মেয়াদ, বারকোড ও স্টক ম্যানেজমেন্ট সিস্টেম</p>
       </div>
 
-      <div>
-        <label class="block text-sm font-medium text-slate-700 mb-1">আইডি (Admin / Staff ID)</label>
-        <input id="loginId" type="text" placeholder="যেমন: 003"
-          class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
-      </div>
+      <div class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">আপনার নাম (Full Name)</label>
+          <input id="loginName" type="text" placeholder="যেমন: Shefayet বা Bappy"
+            class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+        </div>
 
-      <div>
-        <label class="block text-sm font-medium text-slate-700 mb-1">পাসওয়ার্ড (Password)</label>
-        <input id="loginPassword" type="password" placeholder="পাসওয়ার্ড লিখুন"
-          class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
-      </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">আইডি (Admin / Staff ID)</label>
+          <input id="loginId" type="text" placeholder="যেমন: 003"
+            class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+        </div>
 
-      <button type="button" onclick="handleLogin()"
-        class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-2.5 rounded-lg text-sm transition">
-        লগইন করুন
-      </button>
-    </div>
-  </div>
-</div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">পাসওয়ার্ড (Password)</label>
+          <input id="loginPassword" type="password" placeholder="পাসওয়ার্ড লিখুন"
+            class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+        </div>
+
+        <p id="loginError" class="text-xs text-rose-600 font-medium hidden"></p>
+
+        <button type="button" onclick="handleLogin()"
+          class="w-full bg-emerald-
